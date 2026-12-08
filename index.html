@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COM769 Video Feed</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f0f13; color: #f5f5f7; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px; }
+    header { width: 100%; max-width: 960px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid #27272f; padding-bottom: 14px; }
+    h1 { font-size: 1.4rem; }
+    .layout { display: grid; grid-template-columns: 320px 1fr; gap: 24px; width: 100%; max-width: 960px; }
+    @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+    .card { background: #18181f; border: 1px solid #2a2a35; border-radius: 12px; padding: 18px; }
+    .card h2 { font-size: 1.05rem; margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; color: #b4b4c0; margin-bottom: 4px; margin-top: 10px; }
+    input[type="text"], input[type="file"] { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid #323240; background: #101015; color: #fff; font-size: 0.9rem; }
+    button { margin-top: 16px; width: 100%; padding: 11px; border: none; border-radius: 8px; background: #fe2c55; color: #fff; font-weight: 600; cursor: pointer; font-size: 0.95rem; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    #status { margin-top: 10px; font-size: 0.85rem; color: #9be7a8; }
+    .feed { display: flex; flex-direction: column; gap: 20px; }
+    .video-post { background: #18181f; border: 1px solid #2a2a35; border-radius: 12px; overflow: hidden; }
+    .video-post video { width: 100%; max-height: 480px; background: #000; display: block; }
+    .post-meta { padding: 14px 16px; }
+    .post-title { font-weight: 600; font-size: 1rem; margin-bottom: 4px; }
+    .post-sub { font-size: 0.82rem; color: #9a9aa6; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ClipStream — Cloud Video Platform</h1>
+    <button style="width:auto; margin:0; padding:8px 14px; background:#272732;" onclick="loadVideos()">Refresh Feed</button>
+  </header>
+
+  <div class="layout">
+    <section class="card">
+      <h2>Upload a Video</h2>
+      <form id="uploadForm">
+        <label for="userName">Display Name</label>
+        <input type="text" id="userName" value="Conall" required />
+
+        <label for="userID">User ID</label>
+        <input type="text" id="userID" value="user_01" required />
+
+        <label for="title">Video Title</label>
+        <input type="text" id="title" placeholder="Enter a title..." required />
+
+        <label for="file">MP4 Video File</label>
+        <input type="file" id="file" accept="video/mp4,video/*" required />
+
+        <button type="submit" id="uploadBtn">Upload Video</button>
+        <div id="status"></div>
+      </form>
+    </section>
+
+    <section class="feed" id="feedContainer">
+      <div class="card">Loading videos...</div>
+    </section>
+  </div>
+
+  <script>
+    const UPLOAD_API_URL = "https://prod-28.francecentral.logic.azure.com:443/workflows/191e73cbd8854cf39ad3b73b74269f04/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=bABxrmQBKKMftk3Ux87PFl5d3ucHkwUY3JwD4l57xec";
+    const GET_VIDEOS_API_URL = "https://prod-18.francecentral.logic.azure.com:443/workflows/cc7c41271fce45ae89a20adf0eb038b1/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=6VhNNTLm8HwBH_thP6z3J3Jv53ug-7TZZa04249Tc4g";
+    const BLOB_BASE_URL = "https://com769vidblob00934004.blob.core.windows.net";
+
+    async function loadVideos() {
+      const feed = document.getElementById("feedContainer");
+      try {
+        const res = await fetch(GET_VIDEOS_API_URL);
+        const data = await res.json();
+        const videos = Array.isArray(data) ? data : (data.Documents || []);
+
+        if (videos.length === 0) {
+          feed.innerHTML = '<div class="card">No videos uploaded yet.</div>';
+          return;
+        }
+
+        videos.sort((a, b) => (b._ts || 0) - (a._ts || 0));
+
+        feed.innerHTML = videos.map(v => {
+          const cleanPath = v.filePath.startsWith("/") ? v.filePath : "/" + v.filePath;
+          const videoSrc = BLOB_BASE_URL + cleanPath;
+          return `
+            <article class="video-post">
+              <video controls preload="metadata" src="${videoSrc}"></video>
+              <div class="post-meta">
+                <div class="post-title">${escapeHtml(v.title || "Untitled Video")}</div>
+                <div class="post-sub">@${escapeHtml(v.userName || "anonymous")} (${escapeHtml(v.userID || "unknown")}) • ${escapeHtml(v.fileName || "")}</div>
+              </div>
+            </article>
+          `;
+        }).join("");
+      } catch (err) {
+        feed.innerHTML = `<div class="card" style="color:#ff8a8a;">Error loading feed: ${err.message}</div>`;
+      }
+    }
+
+    document.getElementById("uploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("uploadBtn");
+      const status = document.getElementById("status");
+      const fileInput = document.getElementById("file");
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("fileName", file.name);
+      formData.append("title", document.getElementById("title").value.trim());
+      formData.append("userID", document.getElementById("userID").value.trim());
+      formData.append("userName", document.getElementById("userName").value.trim());
+
+      btn.disabled = true;
+      status.style.color = "#b4b4c0";
+      status.textContent = "Uploading to Azure...";
+
+      try {
+        const res = await fetch(UPLOAD_API_URL, { method: "POST", body: formData });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        status.style.color = "#9be7a8";
+        status.textContent = "Uploaded successfully!";
+        document.getElementById("title").value = "";
+        fileInput.value = "";
+        await loadVideos();
+      } catch (err) {
+        status.style.color = "#ff8a8a";
+        status.textContent = `Upload failed: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    loadVideos();
+  </script>
+</body>
+</html>
