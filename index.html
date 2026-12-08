@@ -64,14 +64,14 @@
     const BLOB_BASE_URL = "https://com769vidblob00934004.blob.core.windows.net";
       const LIKE_API_URL = "https://prod-18.francecentral.logic.azure.com:443/workflows/27913ec67f1c4217aeae7040eb98ec19/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=0BLGOo5uvjKuOTEULHZwfFEcEtwizxK1M64oF9z9D8M";
 
-      async function likeVideo(id, btn) {
+      async function likeVideo(id, userID, btn) {
           const countEl = btn.querySelector(".like-count");
           btn.disabled = true;
           try {
               const res = await fetch(LIKE_API_URL, {
                   method: "POST",
                   headers: { "Content-Type": "text/plain;charset=UTF-8" },
-                  body: JSON.stringify({ id })
+                  body: JSON.stringify({ id, userID })
               });
               if (!res.ok) throw new Error(`HTTP ${res.status}`);
               const data = await res.json();
@@ -121,7 +121,7 @@
               <div class="post-meta">
                 <div class="post-title">${escapeHtml(v.title || "Untitled Video")} ${renderSentimentBadge(v.sentiment)}</div>
                 <div class="post-sub">@${escapeHtml(v.userName || "anonymous")} (${escapeHtml(v.userID || "unknown")}) • ${escapeHtml(v.fileName || "")}</div>
-                <button type="button" style="width:auto;margin-top:10px;padding:6px 12px;background:#272732;font-size:0.85rem;" onclick="likeVideo('${escapeHtml(v.id)}', this)">
+                <button type="button" style="width:auto;margin-top:10px;padding:6px 12px;background:#272732;font-size:0.85rem;" onclick="likeVideo('${escapeHtml(v.id)}', '${escapeHtml(v.userID || "user_01")}', this)">
               Like (<span class="like-count">${v.likes || 0}</span>)
                 </button>
               </div>
