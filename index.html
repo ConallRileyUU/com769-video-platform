@@ -61,7 +61,29 @@
   <script>
     const UPLOAD_API_URL = "https://prod-28.francecentral.logic.azure.com:443/workflows/191e73cbd8854cf39ad3b73b74269f04/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=bABxrmQBKKMftk3Ux87PFl5d3ucHkwUY3JwD4l57xec";
     const GET_VIDEOS_API_URL = "https://prod-18.francecentral.logic.azure.com:443/workflows/cc7c41271fce45ae89a20adf0eb038b1/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=6VhNNTLm8HwBH_thP6z3J3Jv53ug-7TZZa04249Tc4g";
-      const BLOB_BASE_URL = "https://com769vidblob00934004.blob.core.windows.net";
+    const BLOB_BASE_URL = "https://com769vidblob00934004.blob.core.windows.net";
+      const LIKE_API_URL = "https://prod-18.francecentral.logic.azure.com:443/workflows/27913ec67f1c4217aeae7040eb98ec19/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=0BLGOo5uvjKuOTEULHZwfFEcEtwizxK1M64oF9z9D8M";
+
+      async function likeVideo(id, btn) {
+          const countEl = btn.querySelector(".like-count");
+          btn.disabled = true;
+          try {
+              const res = await fetch(LIKE_API_URL, {
+                  method: "POST",
+                  headers: { "Content-Type": "text/plain;charset=UTF-8" },
+                  body: JSON.stringify({ id })
+              });
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              const data = await res.json();
+              if (countEl && typeof data.likes !== "undefined") {
+                  countEl.textContent = data.likes;
+              }
+          } catch (err) {
+              console.error("Like failed:", err);
+          } finally {
+              btn.disabled = false;
+          }
+      }
 
       function renderSentimentBadge(sentiment) {
           if (!sentiment) return '';
@@ -99,6 +121,9 @@
               <div class="post-meta">
                 <div class="post-title">${escapeHtml(v.title || "Untitled Video")} ${renderSentimentBadge(v.sentiment)}</div>
                 <div class="post-sub">@${escapeHtml(v.userName || "anonymous")} (${escapeHtml(v.userID || "unknown")}) • ${escapeHtml(v.fileName || "")}</div>
+                <button type="button" style="width:auto;margin-top:10px;padding:6px 12px;background:#272732;font-size:0.85rem;" onclick="likeVideo('${escapeHtml(v.id)}', this)">
+              Like (<span class="like-count">${v.likes || 0}</span>)
+                </button>
               </div>
             </article>
           `;
